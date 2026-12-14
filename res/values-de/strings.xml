@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+  <string name="app_name">Direkt speichern</string>
+  <string name="close">Schließen</string>
+  <string name="instructions">Teile eine Datei oder einen Download-Link und wähle „Direkt speichern“. Du kannst die App auch unter „Öffnen mit“ auswählen.</string>
+  <string name="interrupted">Vorgang unterbrochen. Bitte erneut teilen.</string>
+  <string name="saving">Datei wird in Downloads gespeichert …</string>
+  <string name="retry">Bitte erneut versuchen.</string>
+  <string name="missing">Keine Datei und kein Download-Link gefunden.</string>
+  <string name="invalid_link">Ungeeigneter Link.</string>
+  <string name="webpage">Der Link öffnet eine Webseite. Bitte den direkten Dateilink teilen.</string>
+  <string name="redirects">Zu viele Weiterleitungen.</string>
+  <string name="read_failed">Die Datei konnte nicht gelesen werden.</string>
+  <string name="unavailable">Downloads ist nicht verfügbar.</string>
+  <string name="write_failed">Schreiben fehlgeschlagen.</string>
+  <string name="incomplete">Download unvollständig.</string>
+  <string name="publish_failed">Datei konnte nicht freigegeben werden.</string>
+  <string name="http_error">Server meldet HTTP %1$d.</string>
+  <string name="saved">Datei „%1$s“ in Downloads gespeichert.</string>
+  <string name="failed">Speichern fehlgeschlagen. %1$s</string>
+</resources>
