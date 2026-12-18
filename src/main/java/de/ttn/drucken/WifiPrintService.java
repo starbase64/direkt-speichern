@@ -13,6 +13,16 @@ public final class WifiPrintService extends PrintService {
     private final Handler main=new Handler(Looper.getMainLooper());
     private final ExecutorService work=Executors.newSingleThreadExecutor();
     private final Map<PrintJobId,Future<?>> tasks=new HashMap<>();
+    private static java.lang.ref.WeakReference<WifiPrintService> connected=new java.lang.ref.WeakReference<>(null);
+    @Override protected void onConnected(){super.onConnected();connected=new java.lang.ref.WeakReference<>(this);}
+    @Override protected void onDisconnected(){connected.clear();super.onDisconnected();}
+    static void collectPending(Map<PrintJobId,Runnable> pending){
+        WifiPrintService svc=connected.get();
+        if(svc==null)return;
+        for(android.printservice.PrintJob job:svc.getActivePrintJobs()){
+            if(job.isQueued()||job.isStarted()||job.isBlocked())pending.putIfAbsent(job.getId(),()->svc.onRequestCancelPrintJob(job));
+        }
+    }
     private volatile Network requestedWifi;
     private ConnectivityManager.NetworkCallback wifiCallback;
     private String detail = "";

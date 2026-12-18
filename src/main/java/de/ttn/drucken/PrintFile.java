@@ -55,6 +55,10 @@ public class PrintFile extends Activity {
         Button updates=new Button(this);
         updates.setText(tr("Auf Updates prüfen","Check for updates"));
         panel.addView(updates);
+        Button queue=new Button(this);
+        queue.setText(tr("Druck-Spooler leeren","Clear print queue"));
+        panel.addView(queue);
+        queue.setOnClickListener(v->manageQueue());
         updates.setOnClickListener(v->checkUpdates(updates));
         services.setOnClickListener(v->startActivity(new Intent(android.provider.Settings.ACTION_PRINT_SETTINGS)));
         pick.setOnClickListener(v->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
@@ -63,6 +67,30 @@ public class PrintFile extends Activity {
     protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
         if(request==1 && result==RESULT_OK && data!=null && data.getData()!=null) prepare(data.getData());
+    }
+    private void manageQueue(){
+        java.util.Map<PrintJobId,Runnable> pending=new java.util.LinkedHashMap<>();
+        PrintManager manager=getSystemService(PrintManager.class);
+        if(manager!=null)for(android.print.PrintJob job:manager.getPrintJobs()){
+            if(job.isQueued()||job.isStarted()||job.isBlocked()||job.isFailed())
+                pending.put(job.getId(),job::cancel);
+        }
+        WifiPrintService.collectPending(pending);
+        AlertDialog.Builder dialog=new AlertDialog.Builder(this)
+            .setTitle(tr("Druck-Spooler leeren","Clear print queue"))
+            .setMessage(tr("Erreichbare TTN-Aufträge: ","Accessible TTN jobs: ")+pending.size()
+              +tr("\nWeitere Aufträge findest du in der Android-Druckverwaltung.","\nFind other jobs in Android print settings."))
+            .setNeutralButton(tr("Alle Aufträge ansehen","System print settings"),(d,n)->
+                startActivity(new Intent(android.provider.Settings.ACTION_PRINT_SETTINGS)))
+            .setNegativeButton(tr("Schließen","Close"),null);
+        if(!pending.isEmpty())dialog.setPositiveButton(tr("Aufträge abbrechen","Cancel jobs"),(d,n)->{
+            int requested=0;
+            for(Runnable cancel:pending.values()){
+                try{cancel.run();requested++;}catch(RuntimeException e){android.util.Log.w("TTNPrint","Cancel request failed",e);}
+            }
+            Toast.makeText(this,tr("Abbruch angefordert: ","Cancellation requested: ")+requested,Toast.LENGTH_LONG).show();
+        });
+        dialog.show();
     }
     private void checkUpdates(Button button){
         button.setEnabled(false);
