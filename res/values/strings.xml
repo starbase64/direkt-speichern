@@ -18,4 +18,6 @@
   <string name="http_error">The server returned HTTP %1$d.</string>
   <string name="saved">Saved “%1$s” to Downloads.</string>
   <string name="failed">Could not save the file. %1$s</string>
+  <string name="open">Open</string>
+  <string name="open_failed">No app could open this file.</string>
 </resources>

@@ -18,4 +18,6 @@
   <string name="http_error">Server meldet HTTP %1$d.</string>
   <string name="saved">Datei „%1$s“ in Downloads gespeichert.</string>
   <string name="failed">Speichern fehlgeschlagen. %1$s</string>
+  <string name="open">Öffnen</string>
+  <string name="open_failed">Die Datei konnte nicht geöffnet werden.</string>
 </resources>

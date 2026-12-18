@@ -17,7 +17,8 @@ public class Save extends Activity {
         SaveException(String message) { super(message); }
     }
     private TextView status;
-    private Button close;
+    private Button close, open;
+    private Uri savedUri;
     private boolean running;
     public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -30,13 +31,22 @@ public class Save extends Activity {
         close = new Button(this);
         close.setText(getString(R.string.close));
         close.setOnClickListener(v -> finish());
-        panel.addView(close);
+        LinearLayout actions = new LinearLayout(this);
+        panel.addView(actions);
+        actions.addView(close);
+        open = new Button(this);
+        open.setText(R.string.open);
+        open.setVisibility(android.view.View.GONE);
+        actions.addView(open);
+        open.setOnClickListener(v -> openSaved());
         setContentView(panel);
         if (Intent.ACTION_MAIN.equals(getIntent().getAction())) {
             status.setText(getString(R.string.instructions));
             return;
         }
         if (state != null) {
+            savedUri = state.getParcelable("savedUri");
+            if (savedUri != null) open.setVisibility(android.view.View.VISIBLE);
             status.setText(state.getString("result",getString(R.string.interrupted)));
             return;
         }
@@ -45,15 +55,35 @@ public class Save extends Activity {
         status.setText(getString(R.string.saving));
         new Thread(() -> {
             String message;
-            try { message = getString(R.string.saved, save()); }
+            android.util.Pair<Uri,String> dest = null;
+            try {
+                dest = save();
+                message = getString(R.string.saved, dest.second);
+            }
             catch (Exception e) { message = getString(R.string.failed, e instanceof SaveException ? e.getMessage() : getString(R.string.retry)); }
             final String result = message;
-            runOnUiThread(() -> { running=false; status.setText(result); close.setEnabled(true); });
+            final Uri completed = dest == null ? null : dest.first;
+            runOnUiThread(() -> { savedUri=completed; if (completed!=null) open.setVisibility(android.view.View.VISIBLE); running=false; status.setText(result); close.setEnabled(true); });
         }).start();
     }
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
+        state.putParcelable("savedUri",savedUri);
         if (!running) state.putString("result",status.getText().toString());
+    }
+    private void openSaved() {
+        Intent view = new Intent(Intent.ACTION_VIEW);
+        String type = getContentResolver().getType(savedUri);
+        view.setDataAndType(savedUri, type == null ? "application/octet-stream" : type);
+        view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        Intent chooser = Intent.createChooser(view, getString(R.string.open));
+        chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new ComponentName[]{
+            getComponentName(), new ComponentName("de.ttn.direktspeichern", Save.class.getName())
+        });
+        try { startActivity(chooser); }
+        catch (ActivityNotFoundException | SecurityException e) {
+            Toast.makeText(this, R.string.open_failed, Toast.LENGTH_LONG).show();
+        }
     }
     private String name(Uri uri) {
         try (Cursor c = getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)) {
@@ -61,7 +91,7 @@ public class Save extends Activity {
         }
         return null;
     }
-    private String save() throws Exception {
+    private android.util.Pair<Uri,String> save() throws Exception {
         Intent i=getIntent();
         Uri uri=i.getData();
         if(Intent.ACTION_SEND.equals(i.getAction())) {
@@ -105,12 +135,17 @@ public class Save extends Activity {
         }
         throw new SaveException(getString(R.string.redirects));
     }
-    private String write(InputStream in,String filename,String type,long expected) throws IOException {
+    private android.util.Pair<Uri,String> write(InputStream in,String filename,String type,long expected) throws IOException {
         if(in==null) throw new SaveException(getString(R.string.read_failed));
         if(filename==null || filename.trim().isEmpty()) filename="Download";
         filename=filename.replaceAll("[/\\\\:\\p{Cntrl}]","_");
         ContentValues meta=new ContentValues();
         meta.put("_display_name",filename);
+        if(type==null || "application/octet-stream".equalsIgnoreCase(type)) {
+            int dot=filename.lastIndexOf('.');
+            if(dot>=0) type=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(
+                    filename.substring(dot+1).toLowerCase(java.util.Locale.ROOT));
+        }
         meta.put("mime_type",type==null?"application/octet-stream":type);
         meta.put("relative_path",Environment.DIRECTORY_DOWNLOADS+"/");
         meta.put("is_pending",1);
@@ -130,7 +165,7 @@ public class Save extends Activity {
             meta.clear(); meta.put("is_pending",0);
             if(resolver.update(dest,meta,null,null)!=1) throw new SaveException(getString(R.string.publish_failed));
             done=true;
-            return actual==null?filename:actual;
+            return android.util.Pair.create(dest,actual==null?filename:actual);
         } finally {if(!done) resolver.delete(dest,null,null);}
     }
 }

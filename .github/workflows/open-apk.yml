@@ -1,0 +1,25 @@
+name: Build 1.2 APK
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  build:
+    if: contains(github.event.head_commit.message, '[apk 1.2]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: gradle assembleDebug
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp "$(find build/outputs/apk/debug -name '*.apk' -print -quit)" Direkt-speichern-1.2.apk
+          gh release create v1.2 Direkt-speichern-1.2.apk --target "$GITHUB_SHA" --title "Direkt speichern 1.2" --notes "Öffnen im Bestätigungsdialog / Open the saved file. Separately installable build."
