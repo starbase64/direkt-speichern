@@ -28,3 +28,11 @@ jobs:
           print(json.dumps({"encoding":"base64","content":base64.b64encode(open(sys.argv[1],"rb").read()).decode()}))
           PY
           gh api "repos/$GITHUB_REPOSITORY/git/blobs" --input "$RUNNER_TEMP/blob.json" --jq .sha
+          split -b 384k "$APK" "$RUNNER_TEMP/unsigned-part-"
+          for part in "$RUNNER_TEMP"/unsigned-part-*; do
+            python - "$part" <<'PY' > "$RUNNER_TEMP/part.json"
+          import base64,json,sys
+          print(json.dumps({"encoding":"base64","content":base64.b64encode(open(sys.argv[1],"rb").read()).decode()}))
+          PY
+            echo "PART $(basename "$part") $(gh api "repos/$GITHUB_REPOSITORY/git/blobs" --input "$RUNNER_TEMP/part.json" --jq .sha)"
+          done
