@@ -20,5 +20,5 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp "$(find build/outputs/apk/debug -name '*.apk' -print -quit)" TTN-Drucken-1.1.apk
-          gh release create drucken-v1.1 TTN-Drucken-1.1.apk --target "$GITHUB_SHA" --title "TTN Drucken 1.1" --notes "Android print handler for KML routes, PDF, images and text." --latest=false
+          cp "$(find build/outputs/apk/debug -name '*.apk' -print -quit)" TTN-Drucken-1.2.apk
+          gh release create drucken-v1.2 TTN-Drucken-1.2.apk --target "$GITHUB_SHA" --title "TTN Drucken 1.2" --notes "System-wide Wi-Fi IPP printing for HP OfficeJet Pro 9120e." --latest=false

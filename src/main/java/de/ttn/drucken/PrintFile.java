@@ -48,6 +48,10 @@ public class PrintFile extends Activity {
         Button pick=new Button(this);
         pick.setText(tr("Datei auswählen","Choose file"));
         panel.addView(pick);
+        Button services=new Button(this);
+        services.setText(tr("Druckdienste verwalten","Manage print services"));
+        panel.addView(services);
+        services.setOnClickListener(v->startActivity(new Intent(android.provider.Settings.ACTION_PRINT_SETTINGS)));
         pick.setOnClickListener(v->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),1));
     }
