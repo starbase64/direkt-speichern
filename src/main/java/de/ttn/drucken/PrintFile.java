@@ -31,6 +31,11 @@ public class PrintFile extends Activity {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(32,32,32,32);
         setContentView(panel);
+        panel.setOnApplyWindowInsetsListener((v,insets)->{
+            v.setPadding(32+insets.getSystemWindowInsetLeft(),32+insets.getSystemWindowInsetTop(),
+                32+insets.getSystemWindowInsetRight(),32+insets.getSystemWindowInsetBottom());
+            return insets;
+        });
         Uri uri=getIntent().getData();
         if(uri!=null && "content".equals(uri.getScheme())) prepare(uri);
         else pickerScreen(tr("Datei zum Drucken auswählen.","Choose a file to print."));
@@ -64,7 +69,13 @@ public class PrintFile extends Activity {
                 String mime=getContentResolver().getType(uri);
                 if(mime==null || mime.equals("application/octet-stream"))
                     mime=MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
-                if("application/pdf".equals(mime)||ext.equals("pdf")){
+                if(ext.equals("kml") || "application/vnd.google-earth.kml+xml".equalsIgnoreCase(mime)
+                        || "application/vnd.google-earth.kml+xml".equalsIgnoreCase(getIntent().getType())){
+                    try(InputStream in=input(uri)){
+                        Bitmap page=drawRoute(KmlRoute.read(in));
+                        runOnUiThread(()->routePreview(page));
+                    }
+                }else if("application/pdf".equals(mime)||ext.equals("pdf")){
                     File copy=File.createTempFile("print-", ".pdf",getCacheDir());
                     try{
                         try(InputStream in=input(uri); OutputStream out=new FileOutputStream(copy)){transfer(in,out,null);}
@@ -102,6 +113,52 @@ public class PrintFile extends Activity {
                 }else runOnUiThread(()->pickerScreen(tr("Für dieses Format bitte in der Ursprungs-App eine PDF exportieren und diese öffnen.","Export a PDF from the original app, then open it here.")));
             }catch(Exception e){runOnUiThread(this::failure);}
         }).start();
+    }
+    private Bitmap drawRoute(KmlRoute route){
+        Bitmap page=Bitmap.createBitmap(1500,1300,Bitmap.Config.ARGB_8888);
+        Canvas canvas=new Canvas(page);
+        canvas.drawColor(Color.WHITE);
+        Paint ink=new Paint(Paint.ANTI_ALIAS_FLAG);
+        ink.setColor(Color.BLACK);
+        ink.setTextSize(40);
+        canvas.drawText(android.text.TextUtils.ellipsize(label,new android.text.TextPaint(ink),1400,android.text.TextUtils.TruncateAt.END).toString(),50,72,ink);
+        double west=180,east=-180,south=90,north=-90;
+        for(List<double[]> part:route.segments)for(double[] p:part){
+            west=Math.min(west,p[0]);east=Math.max(east,p[0]);
+            south=Math.min(south,p[1]);north=Math.max(north,p[1]);
+        }
+        double aspect=Math.max(.001,Math.cos(Math.toRadians((north+south)/2)));
+        double scale=Math.min(1380/Math.max(.000001,(east-west)*aspect),1080/Math.max(.000001,north-south));
+        ink.setColor(0xff12637e);ink.setStrokeWidth(5);ink.setStrokeJoin(Paint.Join.ROUND);
+        for(List<double[]> part:route.segments){
+            Path path=new Path();
+            for(int i=0;i<part.size();i++){
+                double[] p=part.get(i);
+                float x=(float)(750+(p[0]-(east+west)/2)*aspect*scale);
+                float y=(float)(695-(p[1]-(north+south)/2)*scale);
+                if(i==0)path.moveTo(x,y);else path.lineTo(x,y);
+                if(part.size()==1){ink.setStyle(Paint.Style.FILL);canvas.drawCircle(x,y,7,ink);}
+            }
+            ink.setStyle(Paint.Style.STROKE);canvas.drawPath(path,ink);
+        }
+        return page;
+    }
+    private void routePreview(Bitmap page){
+        if(isDestroyed()||isFinishing())return;
+        panel.removeAllViews();
+        Button button=new Button(this);
+        button.setText(tr("Strecke drucken","Print route"));
+        panel.addView(button);
+        ImageView image=new ImageView(this);
+        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        image.setImageBitmap(page);
+        panel.addView(image,new LinearLayout.LayoutParams(-1,0,1));
+        button.setOnClickListener(v->{
+            PrintHelper helper=new PrintHelper(this);
+            helper.setScaleMode(PrintHelper.SCALE_MODE_FIT);
+            helper.printBitmap(label,page);
+        });
+        button.performClick();
     }
     InputStream input(Uri uri)throws IOException{
         InputStream in=getContentResolver().openInputStream(uri);
