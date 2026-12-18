@@ -1,0 +1,155 @@
+package de.ttn.drucken;
+
+import android.app.*;
+import android.content.*;
+import android.database.Cursor;
+import android.graphics.*;
+import android.graphics.pdf.PdfRenderer;
+import android.net.Uri;
+import android.os.*;
+import android.print.*;
+import android.provider.OpenableColumns;
+import android.text.TextUtils;
+import android.webkit.*;
+import android.widget.*;
+import androidx.print.PrintHelper;
+import java.io.*;
+import java.nio.*;
+import java.nio.charset.*;
+import java.util.*;
+
+public class PrintFile extends Activity {
+    private WebView preview;
+    private LinearLayout panel;
+    private String label;
+    private String tr(String de,String en) {
+        return "de".equals(getResources().getConfiguration().getLocales().get(0).getLanguage()) ? de : en;
+    }
+    public void onCreate(Bundle state) {
+        super.onCreate(state);
+        panel=new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(32,32,32,32);
+        setContentView(panel);
+        Uri uri=getIntent().getData();
+        if(uri!=null && "content".equals(uri.getScheme())) prepare(uri);
+        else pickerScreen(tr("Datei zum Drucken auswählen.","Choose a file to print."));
+    }
+    void pickerScreen(String message){
+        panel.removeAllViews();
+        TextView info=new TextView(this);
+        info.setText(message);
+        panel.addView(info);
+        Button pick=new Button(this);
+        pick.setText(tr("Datei auswählen","Choose file"));
+        panel.addView(pick);
+        pick.setOnClickListener(v->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),1));
+    }
+    protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request==1 && result==RESULT_OK && data!=null && data.getData()!=null) prepare(data.getData());
+    }
+    private void prepare(Uri uri){
+        panel.removeAllViews();
+        panel.addView(new ProgressBar(this));
+        new Thread(()->{
+            try{
+                String name=null;
+                try(Cursor c=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
+                    if(c!=null && c.moveToFirst())name=c.getString(0);
+                }
+                label=name==null?tr("Dokument","Document"):name;
+                String ext=label.substring(label.lastIndexOf('.')+1).toLowerCase(Locale.ROOT);
+                String mime=getContentResolver().getType(uri);
+                if(mime==null || mime.equals("application/octet-stream"))
+                    mime=MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
+                if("application/pdf".equals(mime)||ext.equals("pdf")){
+                    File copy=File.createTempFile("print-", ".pdf",getCacheDir());
+                    try{
+                        try(InputStream in=input(uri); OutputStream out=new FileOutputStream(copy)){transfer(in,out,null);}
+                        int pages;
+                        try(ParcelFileDescriptor fd=ParcelFileDescriptor.open(copy,ParcelFileDescriptor.MODE_READ_ONLY);
+                            PdfRenderer pdf=new PdfRenderer(fd)){pages=pdf.getPageCount();}
+                        runOnUiThread(()->{
+                            if(isFinishing()||isDestroyed()){copy.delete();return;}
+                            print(new PdfAdapter(copy,pages));
+                        });
+                    }catch(Exception e){copy.delete();throw e;}
+                }else if(mime!=null && mime.startsWith("image/")){
+                    BitmapFactory.Options options=new BitmapFactory.Options();
+                    options.inJustDecodeBounds=true;
+                    try(InputStream in=input(uri)){BitmapFactory.decodeStream(in,null,options);}
+                    if(options.outWidth<=0)throw new IOException();
+                    runOnUiThread(()->{
+                        try{
+                            PrintHelper helper=new PrintHelper(this);
+                            helper.setScaleMode(PrintHelper.SCALE_MODE_FIT);
+                            helper.printBitmap(label,uri,()->finish());
+                        }catch(Exception e){failure();}
+                    });
+                }else if((mime!=null && mime.startsWith("text/"))||Arrays.asList("txt","log","csv","json","xml","md","yaml","yml").contains(ext)){
+                    ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+                    try(InputStream in=input(uri)){
+                        byte[] buf=new byte[8192]; int n;
+                        while((n=in.read(buf))!=-1){
+                            if(bytes.size()+n>4*1024*1024)throw new IOException();
+                            bytes.write(buf,0,n);
+                        }
+                    }
+                    String content=StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes.toByteArray())).toString();
+                    runOnUiThread(()->showText(content));
+                }else runOnUiThread(()->pickerScreen(tr("Für dieses Format bitte in der Ursprungs-App eine PDF exportieren und diese öffnen.","Export a PDF from the original app, then open it here.")));
+            }catch(Exception e){runOnUiThread(this::failure);}
+        }).start();
+    }
+    InputStream input(Uri uri)throws IOException{
+        InputStream in=getContentResolver().openInputStream(uri);
+        if(in==null)throw new IOException();
+        return in;
+    }
+    void failure(){pickerScreen(tr("Die Datei konnte nicht zum Drucken aufbereitet werden.","The file could not be prepared for printing."));}
+    void showText(String content){
+        preview=new WebView(this);
+        panel.removeAllViews();
+        panel.addView(preview);
+        preview.setWebViewClient(new WebViewClient(){
+            public void onPageFinished(WebView view,String url){
+                view.setWebViewClient(new WebViewClient());
+                print(view.createPrintDocumentAdapter(label));
+            }
+        });
+        preview.loadDataWithBaseURL(null,"<meta charset=utf-8><style>pre{white-space:pre-wrap;overflow-wrap:anywhere}</style><pre>"+TextUtils.htmlEncode(content)+"</pre>","text/html","UTF-8",null);
+    }
+    void print(PrintDocumentAdapter adapter){
+        PrintManager manager=getSystemService(PrintManager.class);
+        if(manager==null){failure();return;}
+        manager.print(label,adapter,null);
+    }
+    static void transfer(InputStream in,OutputStream out,CancellationSignal cancel)throws IOException{
+        byte[] buffer=new byte[65536]; int n;
+        while((n=in.read(buffer))!=-1){
+            if(cancel!=null)cancel.throwIfCanceled();
+            out.write(buffer,0,n);
+        }
+    }
+    class PdfAdapter extends PrintDocumentAdapter{
+        final File file;
+        final int count;
+        PdfAdapter(File file,int count){this.file=file;this.count=count;}
+        public void onLayout(PrintAttributes old,PrintAttributes current,CancellationSignal signal,LayoutResultCallback cb,Bundle extras){
+            if(signal.isCanceled()){cb.onLayoutCancelled();return;}
+            cb.onLayoutFinished(new PrintDocumentInfo.Builder(label).setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).setPageCount(count).build(),false);
+        }
+        public void onWrite(PageRange[] ranges,ParcelFileDescriptor dest,CancellationSignal signal,WriteResultCallback cb){
+            new Thread(()->{
+                try(InputStream in=new FileInputStream(file);OutputStream out=new ParcelFileDescriptor.AutoCloseOutputStream(dest)){
+                    transfer(in,out,signal);
+                }catch(OperationCanceledException e){cb.onWriteCancelled();return;}
+                catch(IOException e){cb.onWriteFailed(e.getLocalizedMessage());return;}
+                cb.onWriteFinished(new PageRange[]{PageRange.ALL_PAGES});
+            }).start();
+        }
+        public void onFinish(){file.delete();finish();}
+    }
+}
