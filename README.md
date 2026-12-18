@@ -1,23 +1,10 @@
-# Direkt speichern
+# Mobile Phone Proxy · Mobilfunk-Proxy
+[Mobile-Phone-Proxy-1.4.apk](https://github.com/starbase64/direkt-speichern/releases/download/proxy-v1.4/Mobile-Phone-Proxy-1.4.apk)
 
-[English instructions](#english-instructions)
+Android 12+. HTTP/CONNECT auf Port 8888, ausgehende Verbindungen und DNS ausschließlich über Mobilfunk. Logexport nach Downloads. Ab Version 1.4 prüft die App beim Öffnen über Mobilfunk auf neue Versionen. Nach erfolgreicher Prüfung frühestens sechs Stunden später erneut. Download und Installation werden vom Benutzer bestätigt.
 
-Android-App ab Android 10. Bei deutscher Systemsprache heißt die App „Direkt speichern“, sonst „Save to Downloads“. Über **Teilen → Direkt speichern** eine Datei oder einen direkten Download-Link auswählen. Die App speichert die Datei in Downloads und bestätigt den Dateinamen. Mit **Öffnen** kannst du die gespeicherte Kopie direkt ansehen. In Apps mit einer „Öffnen mit“-Auswahl lässt sich Direkt speichern auch dort auswählen.
+Android 12+. Cellular-only HTTP/CONNECT proxy, port 8888, with Downloads log export. On launch the app checks update.json over cellular. An available update opens the signed APK download in your browser when you confirm. Android verifies the installed app signature.
 
-[Signierte APK herunterladen](https://github.com/starbase64/direkt-speichern/releases/download/v1.2/Direkt-speichern-1.2.apk)
+Based on [stepanic/mobile-phone-proxy](https://github.com/stepanic/mobile-phone-proxy) (MIT). This branch contains the cellular patches, tests, update checker and compressed signed release. The activity calls GitHubUpdate.check(this) after super.onCreate(). The signing key is held privately. Certificate SHA-256: fcaef59cc2c1680a5d44525d0cd54d574a8e1f0a1b0fe58d834c530bc11b79a8.
 
-## Selbst bauen
-
-Mit JDK 17, Android SDK 35 und Gradle 8.9 im Projektordner `gradle assembleDebug` ausführen.
-
-## English instructions
-
-[Download the signed APK](https://github.com/starbase64/direkt-speichern/releases/download/v1.2/Direkt-speichern-1.2.apk) and open it on a device running Android 10 or later to install the app. The interface uses German on German-language devices and English by default.
-
-To save a file or a direct download link, tap **Share** in the app you’re using and select **Save to Downloads**. If Android shows an **Open with** menu when you tap a link, you can select **Save to Downloads** there too.
-
-When the download finishes, the app displays the saved filename. Tap **Open** to view the saved copy. You’ll find the file in **Downloads**.
-
-### Build from source
-
-With JDK 17, Android SDK 35 and Gradle 8.9 installed, run `gradle assembleDebug` from the project directory.
+Future releases: sign with the same key and increment the Android versionCode. Publish the release tag proxy-vVERSION with the asset Mobile-Phone-Proxy-VERSION.apk before updating update.json.

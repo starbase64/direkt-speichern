@@ -1,0 +1,19 @@
+name: Publish signed proxy APK
+on:
+  push:
+    branches: [mobilfunk-proxy]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: contains(github.event.head_commit.message, '[proxy-v1.4]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          xz -dc dist/apk.xz > Mobile-Phone-Proxy-1.4.apk
+          echo "62f01fc3416744eb12dbeef15a6cbd9b46b774d124b354780bc016b58834d5b8  Mobile-Phone-Proxy-1.4.apk" | sha256sum -c
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs Mobile-Phone-Proxy-1.4.apk | grep -F fcaef59cc2c1680a5d44525d0cd54d574a8e1f0a1b0fe58d834c530bc11b79a8
+          gh release create proxy-v1.4 Mobile-Phone-Proxy-1.4.apk --target "$GITHUB_SHA" --latest=false --title "Mobile Phone Proxy 1.4" --notes "Cellular-only proxy with GitHub update checks. In-place update from 1.3.1."
+        env:
+          GH_TOKEN: ${{ github.token }}
