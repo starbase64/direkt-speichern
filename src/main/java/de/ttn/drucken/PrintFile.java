@@ -38,6 +38,10 @@ public class PrintFile extends Activity {
             return insets;
         });
         Uri uri=getIntent().getData();
+        if(Intent.ACTION_SEND.equals(getIntent().getAction())){
+            uri=getIntent().getParcelableExtra(Intent.EXTRA_STREAM);
+            if(uri==null && getIntent().getClipData()!=null && getIntent().getClipData().getItemCount()>0)uri=getIntent().getClipData().getItemAt(0).getUri();
+        }
         if(uri!=null && "content".equals(uri.getScheme())) prepare(uri);
         else pickerScreen(tr("Datei zum Drucken auswählen.","Choose a file to print."));
     }
@@ -148,11 +152,12 @@ public class PrintFile extends Activity {
                 String mime=getContentResolver().getType(uri);
                 if(mime==null || mime.equals("application/octet-stream"))
                     mime=MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
-                if(ext.equals("kml") || "application/vnd.google-earth.kml+xml".equalsIgnoreCase(mime)
+                if(ext.equals("gpx") || "application/gpx+xml".equals(mime) || ext.equals("kml") || "application/vnd.google-earth.kml+xml".equalsIgnoreCase(mime)
                         || "application/vnd.google-earth.kml+xml".equalsIgnoreCase(getIntent().getType())){
                     try(InputStream in=input(uri)){
-                        Bitmap page=drawRoute(KmlRoute.read(in));
-                        runOnUiThread(()->routePreview(page));
+                        KmlRoute route=KmlRoute.read(in);
+                        Bitmap page=drawRoute(route);
+                        runOnUiThread(()->routePreview(page,route));
                     }
                 }else if("application/pdf".equals(mime)||ext.equals("pdf")){
                     File copy=File.createTempFile("print-", ".pdf",getCacheDir());
@@ -163,7 +168,7 @@ public class PrintFile extends Activity {
                             PdfRenderer pdf=new PdfRenderer(fd)){pages=pdf.getPageCount();}
                         runOnUiThread(()->{
                             if(isFinishing()||isDestroyed()){copy.delete();return;}
-                            print(new PdfAdapter(copy,pages));
+                            pdfPreview(copy,pages);
                         });
                     }catch(Exception e){copy.delete();throw e;}
                 }else if(mime!=null && mime.startsWith("image/")){
@@ -171,13 +176,13 @@ public class PrintFile extends Activity {
                     options.inJustDecodeBounds=true;
                     try(InputStream in=input(uri)){BitmapFactory.decodeStream(in,null,options);}
                     if(options.outWidth<=0)throw new IOException();
-                    runOnUiThread(()->{
-                        try{
-                            PrintHelper helper=new PrintHelper(this);
-                            helper.setScaleMode(PrintHelper.SCALE_MODE_FIT);
-                            helper.printBitmap(label,uri,()->finish());
-                        }catch(Exception e){failure();}
-                    });
+                    int sample=1;
+                    while(Math.max(options.outWidth,options.outHeight)/sample>1600)sample*=2;
+                    options.inJustDecodeBounds=false;options.inSampleSize=sample;
+                    Bitmap bitmap;
+                    try(InputStream in=input(uri)){bitmap=BitmapFactory.decodeStream(in,null,options);}
+                    if(bitmap==null)throw new IOException();
+                    runOnUiThread(()->imagePreview(bitmap,uri));
                 }else if((mime!=null && mime.startsWith("text/"))||Arrays.asList("txt","log","csv","json","xml","md","yaml","yml").contains(ext)){
                     ByteArrayOutputStream bytes=new ByteArrayOutputStream();
                     try(InputStream in=input(uri)){
@@ -222,22 +227,101 @@ public class PrintFile extends Activity {
         }
         return page;
     }
-    private void routePreview(Bitmap page){
-        if(isDestroyed()||isFinishing())return;
+    private Button printButton;
+    private void controls(String[] names,boolean[] choices,Runnable refresh,Runnable send){
         panel.removeAllViews();
-        Button button=new Button(this);
-        button.setText(tr("Strecke drucken","Print route"));
-        panel.addView(button);
-        ImageView image=new ImageView(this);
-        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        image.setImageBitmap(page);
-        panel.addView(image,new LinearLayout.LayoutParams(-1,0,1));
-        button.setOnClickListener(v->{
-            PrintHelper helper=new PrintHelper(this);
-            helper.setScaleMode(PrintHelper.SCALE_MODE_FIT);
-            helper.printBitmap(label,page);
+        LinearLayout row=new LinearLayout(this);
+        panel.addView(row);
+        printButton=new Button(this);
+        printButton.setText(tr("Datei drucken","Print file"));
+        row.addView(printButton,new LinearLayout.LayoutParams(0,-2,1));
+        printButton.setOnClickListener(v->send.run());
+        Button more=new Button(this);more.setText(tr("Erweitert","Advanced"));
+        row.addView(more,new LinearLayout.LayoutParams(0,-2,1));
+        more.setOnClickListener(v->{
+            boolean[] edited=choices.clone();
+            new AlertDialog.Builder(this).setTitle(tr("Erweitert","Advanced"))
+                .setMultiChoiceItems(names,edited,(dialog,i,on)->edited[i]=on)
+                .setPositiveButton(android.R.string.ok,(dialog,n)->{System.arraycopy(edited,0,choices,0,choices.length);refresh.run();})
+                .setNegativeButton(android.R.string.cancel,null).show();
         });
-        button.performClick();
+    }
+    private ImageView imageView(){
+        ImageView image=new ImageView(this);image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        panel.addView(image,new LinearLayout.LayoutParams(-1,0,1));return image;
+    }
+    private void routePreview(Bitmap base,KmlRoute route){
+        List<String> rows=new ArrayList<>();double km=0;double[] start=null,end=null;
+        for(List<double[]> part:route.segments){
+            if(part.size()<2)continue;
+            if(start==null)start=part.get(0);end=part.get(part.size()-1);
+            for(int i=1;i<part.size();i++){
+                double[] a=part.get(i-1),b=part.get(i);float[] distance=new float[1];
+                android.location.Location.distanceBetween(a[1],a[0],b[1],b[0],distance);km+=distance[0]/1000d;
+            }
+        }
+        if(start!=null){
+            rows.add(String.format(Locale.getDefault(),tr("Strecke: %.2f km","Distance: %.2f km"),km));
+            rows.add(String.format(Locale.ROOT,"Start: %.5f, %.5f",start[1],start[0]));
+            rows.add(String.format(Locale.ROOT,tr("Ziel: %.5f, %.5f","End: %.5f, %.5f"),end[1],end[0]));
+        }
+        if(route.latest>route.earliest){
+            long seconds=(route.latest-route.earliest)/1000;
+            rows.add(String.format(Locale.ROOT,tr("Aufzeichnungsdauer: %d:%02d:%02d","Recording duration: %d:%02d:%02d"),seconds/3600,seconds/60%60,seconds%60));
+        }
+        int count=0;for(List<double[]> part:route.segments)count+=part.size();
+        rows.add(tr("Koordinatenpunkte: ","Coordinate points: ")+count);
+        boolean[] chosen=new boolean[rows.size()];Bitmap[] page={base};ImageView[] image=new ImageView[1];
+        Runnable refresh=()->{
+            int n=0;for(boolean on:chosen)if(on)n++;
+            Bitmap output=base;
+            if(n>0){
+                output=Bitmap.createBitmap(base.getWidth(),base.getHeight()+60*n+30,Bitmap.Config.ARGB_8888);
+                Canvas c=new Canvas(output);c.drawColor(Color.WHITE);Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);paint.setTextSize(34);
+                c.drawBitmap(base,null,new Rect(0,0,base.getWidth(),base.getHeight()),null);
+                int y=base.getHeight()+47;
+                for(int i=0;i<chosen.length;i++)if(chosen[i]){c.drawText(rows.get(i),50,y,paint);y+=60;}
+            }
+            page[0]=output;image[0].setImageBitmap(output);
+        };
+        controls(rows.toArray(new String[0]),chosen,refresh,()->{PrintHelper helper=new PrintHelper(this);helper.setScaleMode(PrintHelper.SCALE_MODE_FIT);helper.printBitmap(label,page[0]);});
+        image[0]=imageView();refresh.run();
+    }
+    private void imagePreview(Bitmap bitmap,Uri uri){
+        boolean[] mono={false};ImageView[] image=new ImageView[1];
+        Runnable refresh=()->{ColorMatrix cm=new ColorMatrix();cm.setSaturation(mono[0]?0:1);image[0].setColorFilter(new ColorMatrixColorFilter(cm));};
+        controls(new String[]{tr("Schwarzweiß","Black and white")},mono,refresh,()->{
+            try{PrintHelper helper=new PrintHelper(this);helper.setScaleMode(PrintHelper.SCALE_MODE_FIT);
+                helper.setColorMode(mono[0]?PrintHelper.COLOR_MODE_MONOCHROME:PrintHelper.COLOR_MODE_COLOR);helper.printBitmap(label,uri);}
+            catch(IOException e){failure();}
+        });image[0]=imageView();image[0].setImageBitmap(bitmap);
+    }
+    private File previewPdf;
+    private void pdfPreview(File file,int pages){
+        previewPdf=file;boolean[] info={false,false};int[] index={0};
+        controls(new String[]{tr("Infoseite: Seitenzahl","Info page: page count"),tr("Infoseite: Wortzahl (Textschicht)","Info page: word count (text layer)")},info,()->{},()->{
+            if(!info[0]&&!info[1]){print(new PdfAdapter(file,pages));return;}
+            printButton.setEnabled(false);boolean[] selected=info.clone();
+            new Thread(()->{
+                try{
+                    File result=PdfInfo.append(this,file,pages,selected,tr("Dokumentinformationen","Document information"),tr("Seiten","Pages"),tr("Wörter (Textschicht)","Words (text layer)"));
+                    runOnUiThread(()->{printButton.setEnabled(true);print(new PdfAdapter(result,pages+1));});
+                }catch(Exception e){runOnUiThread(()->{printButton.setEnabled(true);Toast.makeText(this,tr("Infoseite konnte nicht erstellt werden.","Could not create information page."),1).show();});}
+            }).start();
+        });
+        LinearLayout nav=new LinearLayout(this);panel.addView(nav);
+        Button prev=new Button(this),next=new Button(this);TextView number=new TextView(this);
+        prev.setText("‹");next.setText("›");nav.addView(prev);nav.addView(number);nav.addView(next);
+        ImageView view=imageView();
+        Runnable render=()->{
+            try(ParcelFileDescriptor fd=ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY);PdfRenderer doc=new PdfRenderer(fd);PdfRenderer.Page page=doc.openPage(index[0])){
+                float scale=1400f/Math.max(page.getWidth(),page.getHeight());
+                Bitmap bitmap=Bitmap.createBitmap(Math.max(1,Math.round(scale*page.getWidth())),Math.max(1,Math.round(scale*page.getHeight())),Bitmap.Config.ARGB_8888);
+                bitmap.eraseColor(Color.WHITE);page.render(bitmap,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);view.setImageBitmap(bitmap);
+                number.setText((index[0]+1)+" / "+pages);prev.setEnabled(index[0]>0);next.setEnabled(index[0]+1<pages);
+            }catch(IOException e){failure();}
+        };
+        prev.setOnClickListener(v->{index[0]--;render.run();});next.setOnClickListener(v->{index[0]++;render.run();});render.run();
     }
     InputStream input(Uri uri)throws IOException{
         InputStream in=getContentResolver().openInputStream(uri);
@@ -247,15 +331,17 @@ public class PrintFile extends Activity {
     void failure(){pickerScreen(tr("Die Datei konnte nicht zum Drucken aufbereitet werden.","The file could not be prepared for printing."));}
     void showText(String content){
         preview=new WebView(this);
-        panel.removeAllViews();
-        panel.addView(preview);
-        preview.setWebViewClient(new WebViewClient(){
-            public void onPageFinished(WebView view,String url){
-                view.setWebViewClient(new WebViewClient());
-                print(view.createPrintDocumentAdapter(label));
-            }
-        });
-        preview.loadDataWithBaseURL(null,"<meta charset=utf-8><style>pre{white-space:pre-wrap;overflow-wrap:anywhere}</style><pre>"+TextUtils.htmlEncode(content)+"</pre>","text/html","UTF-8",null);
+        boolean[] selected={false,false};
+        String[] names={tr("Dateiname","Filename"),tr("Wortzahl","Word count")};
+        Runnable refresh=()->{
+            printButton.setEnabled(false);
+            String head=selected[0]?"<h3>"+TextUtils.htmlEncode(label)+"</h3>":"";
+            if(selected[1])head+="<p>"+names[1]+": "+PdfInfo.words(content)+"</p>";
+            preview.loadDataWithBaseURL(null,"<meta charset=utf-8><style>pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>"+head+"<pre>"+TextUtils.htmlEncode(content)+"</pre>","text/html","UTF-8",null);
+        };
+        controls(names,selected,refresh,()->print(preview.createPrintDocumentAdapter(label)));
+        preview.setWebViewClient(new WebViewClient(){public void onPageFinished(WebView v,String url){printButton.setEnabled(true);}});
+        panel.addView(preview);refresh.run();
     }
     void print(PrintDocumentAdapter adapter){
         PrintManager manager=getSystemService(PrintManager.class);
@@ -269,6 +355,7 @@ public class PrintFile extends Activity {
             out.write(buffer,0,n);
         }
     }
+    protected void onDestroy(){super.onDestroy();if(previewPdf!=null)previewPdf.delete();}
     class PdfAdapter extends PrintDocumentAdapter{
         final File file;
         final int count;
@@ -286,6 +373,6 @@ public class PrintFile extends Activity {
                 cb.onWriteFinished(new PageRange[]{PageRange.ALL_PAGES});
             }).start();
         }
-        public void onFinish(){file.delete();finish();}
+        public void onFinish(){if(!file.equals(previewPdf))file.delete();}
     }
 }

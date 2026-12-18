@@ -9,6 +9,7 @@ final class KmlRoute extends DefaultHandler {
     final List<List<double[]>> segments=new ArrayList<>();
     private List<double[]> track;
     private StringBuilder buffer;
+    long earliest=Long.MAX_VALUE,latest=Long.MIN_VALUE;
     private int count;
     static KmlRoute read(InputStream input)throws Exception{
         SAXParserFactory factory=SAXParserFactory.newInstance();
@@ -23,9 +24,10 @@ final class KmlRoute extends DefaultHandler {
         if(route.count==0)throw new IOException("No coordinates");
         return route;
     }
-    public void startElement(String uri,String local,String q,Attributes attrs){
-        if(local.equals("Track"))track=new ArrayList<>();
-        if(local.equals("coordinates") || local.equals("coord"))buffer=new StringBuilder();
+    public void startElement(String uri,String local,String q,Attributes attrs)throws SAXException{
+        if(local.equals("trkseg")||local.equals("rte")||local.equals("Track"))track=new ArrayList<>();
+        if((local.equals("trkpt")||local.equals("rtept"))&&track!=null)add(track,new String[]{attrs.getValue("lon"),attrs.getValue("lat")});
+        if(local.equals("coordinates") || local.equals("coord") || (track!=null && (local.equals("time")||local.equals("when"))))buffer=new StringBuilder();
     }
     public void characters(char[] ch,int start,int length)throws SAXException{
         if(buffer==null)return;
@@ -33,7 +35,11 @@ final class KmlRoute extends DefaultHandler {
         buffer.append(ch,start,length);
     }
     public void endElement(String uri,String local,String q)throws SAXException{
-        if(local.equals("Track") && track!=null){
+        if(buffer!=null && (local.equals("time")||local.equals("when"))){
+            try{long ms=java.time.Instant.parse(buffer.toString().trim()).toEpochMilli();earliest=Math.min(earliest,ms);latest=Math.max(latest,ms);}catch(java.time.DateTimeException ignored){}
+            buffer=null;
+        }
+        if((local.equals("Track")||local.equals("trkseg")||local.equals("rte")) && track!=null){
             if(!track.isEmpty())segments.add(track);
             track=null;
         }
@@ -49,7 +55,7 @@ final class KmlRoute extends DefaultHandler {
         }
     }
     private void add(List<double[]> points,String[] parts)throws SAXException{
-        if(parts.length<2)return;
+        if(parts.length<2||parts[0]==null||parts[1]==null)return;
         try{
             double x=Double.parseDouble(parts[0]),y=Double.parseDouble(parts[1]);
             if(Math.abs(x)<=180 && Math.abs(y)<=90){
