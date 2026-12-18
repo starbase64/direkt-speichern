@@ -56,8 +56,20 @@ public class PrintFile extends Activity {
         updates.setText(tr("Auf Updates prüfen","Check for updates"));
         panel.addView(updates);
         Button queue=new Button(this);
-        queue.setText(tr("Druck-Spooler leeren","Clear print queue"));
+        queue.setText(tr("TTN-Aufträge abbrechen","Cancel TTN jobs"));
         panel.addView(queue);
+        Button spooler=new Button(this);
+        spooler.setText(tr("System-Spooler zurücksetzen …","Reset system print spooler …"));
+        panel.addView(spooler);
+        spooler.setOnClickListener(v->{
+            try{
+                startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:com.android.printspooler")));
+            }catch(ActivityNotFoundException e){
+                Toast.makeText(this,tr("Unter Apps den Druck-Spooler auswählen.","Select Print Spooler under Apps."),Toast.LENGTH_LONG).show();
+                startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_SETTINGS));
+            }
+        });
         queue.setOnClickListener(v->manageQueue());
         updates.setOnClickListener(v->checkUpdates(updates));
         services.setOnClickListener(v->startActivity(new Intent(android.provider.Settings.ACTION_PRINT_SETTINGS)));
@@ -80,7 +92,7 @@ public class PrintFile extends Activity {
             .setTitle(tr("Druck-Spooler leeren","Clear print queue"))
             .setMessage(tr("Erreichbare TTN-Aufträge: ","Accessible TTN jobs: ")+pending.size()
               +tr("\nWeitere Aufträge findest du in der Android-Druckverwaltung.","\nFind other jobs in Android print settings."))
-            .setNeutralButton(tr("Alle Aufträge ansehen","System print settings"),(d,n)->
+            .setNeutralButton(tr("Android-Druckverwaltung öffnen","Open Android print settings"),(d,n)->
                 startActivity(new Intent(android.provider.Settings.ACTION_PRINT_SETTINGS)))
             .setNegativeButton(tr("Schließen","Close"),null);
         if(!pending.isEmpty())dialog.setPositiveButton(tr("Aufträge abbrechen","Cancel jobs"),(d,n)->{
