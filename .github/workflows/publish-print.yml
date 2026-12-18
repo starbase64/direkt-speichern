@@ -1,0 +1,20 @@
+name: Publish signed TTN Print
+on:
+  push:
+    branches: [ttn-drucken]
+    paths: ['dist/TTN-Drucken-*.apk']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          apk=$(ls -v dist/TTN-Drucken-*.apk | tail -1)
+          version=$(basename "$apk" .apk | cut -d- -f3)
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" | grep -F ed63307adf946031b9fb9ae09ac9cac4034777c799dc33f978f4b4d22d102a30
+          gh release create "drucken-v$version" "$apk" --target "$GITHUB_SHA" --title "TTN Drucken $version" --notes "Signed release / Signiertes Update" --latest=false
