@@ -1,0 +1,18 @@
+--- a/smali_classes3/com/stepanic/mobilephoneproxy/ProxyService.smali
++++ b/smali_classes3/com/stepanic/mobilephoneproxy/ProxyService.smali
+@@ -1315,6 +1315,7 @@
+     if-eqz v0, :cond_1
+ 
+     .line 59
++    invoke-static {p0}, Lcom/stepanic/mobilephoneproxy/ResumeProxy;->stopped(Landroid/content/Context;)V
+     invoke-direct {p0}, Lcom/stepanic/mobilephoneproxy/ProxyService;->stopProxy()V
+ 
+     .line 60
+@@ -1364,6 +1365,7 @@
+ 
+     .line 67
+     invoke-direct {p0, v0}, Lcom/stepanic/mobilephoneproxy/ProxyService;->startProxy(I)V
++    invoke-static {p0, v0}, Lcom/stepanic/mobilephoneproxy/ResumeProxy;->started(Landroid/content/Context;I)V
+ 
+     .line 70
+     .end local v0    # "port":I

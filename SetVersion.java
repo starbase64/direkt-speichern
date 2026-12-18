@@ -5,7 +5,11 @@ class SetVersion {
  public static void main(String[] args)throws Exception {
   ApkModule apk=ApkModule.loadApkFile(new File(args[0]));
   var manifest=apk.getAndroidManifestBlock();
-  manifest.setVersionCode(6);manifest.setVersionName("1.4-cellular-only");
+  manifest.setVersionCode(7);manifest.setVersionName("1.5-cellular-only");
+  var receiver=manifest.getApplicationElement().newElement("receiver");
+  receiver.getOrCreateAndroidAttribute("name",0x01010003).setValueAsString("com.stepanic.mobilephoneproxy.ResumeProxy");
+  receiver.getOrCreateAndroidAttribute("exported",0x01010010).setValueAsBoolean(false);
+  receiver.newElement("intent-filter").newElement("action").getOrCreateAndroidAttribute("name",0x01010003).setValueAsString("android.intent.action.MY_PACKAGE_REPLACED");
   // ApkModule write performs the recursive refresh/alignment needed by binary XML.
   File container = new File(args[1] + ".container.apk");
   apk.writeApk(container);
