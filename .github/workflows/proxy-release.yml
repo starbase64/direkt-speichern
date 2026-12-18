@@ -6,14 +6,14 @@ permissions:
   contents: write
 jobs:
   publish:
-    if: contains(github.event.head_commit.message, '[proxy-v1.5]')
+    if: contains(github.event.head_commit.message, '[proxy-v1.5.1]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: |
-          xz -dc dist/apk.xz > Mobile-Phone-Proxy-1.5.apk
-          echo "18603e7630d57b8949569ea2941585dc17aee98663ed3d40f70cdf90cd2c87a1  Mobile-Phone-Proxy-1.5.apk" | sha256sum -c
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs Mobile-Phone-Proxy-1.5.apk | grep -F fcaef59cc2c1680a5d44525d0cd54d574a8e1f0a1b0fe58d834c530bc11b79a8
-          gh release create proxy-v1.5 Mobile-Phone-Proxy-1.5.apk --target "$GITHUB_SHA" --latest=false --title "Mobile Phone Proxy 1.5" --notes "Remember the active proxy port and restore the service after an update. Start once after upgrading from 1.4."
+          xz -dc dist/apk.xz > Mobile-Phone-Proxy-1.5.1.apk
+          echo "f85d470565882731e5119257c1023415173c0fe4318284e32b0f906858ea696d  Mobile-Phone-Proxy-1.5.1.apk" | sha256sum -c
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs Mobile-Phone-Proxy-1.5.1.apk | grep -F fcaef59cc2c1680a5d44525d0cd54d574a8e1f0a1b0fe58d834c530bc11b79a8
+          gh release create proxy-v1.5.1 Mobile-Phone-Proxy-1.5.1.apk --target "$GITHUB_SHA" --latest=false --title "Mobile Phone Proxy 1.5.1" --notes "Remember the active proxy port and restore the service after an update. Start once after upgrading from 1.4."
         env:
           GH_TOKEN: ${{ github.token }}

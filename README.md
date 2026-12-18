@@ -1,5 +1,5 @@
 # Mobile Phone Proxy · Mobilfunk-Proxy
-[Mobile-Phone-Proxy-1.5.apk](https://github.com/starbase64/direkt-speichern/releases/download/proxy-v1.5/Mobile-Phone-Proxy-1.5.apk)
+[Mobile-Phone-Proxy-1.5.1.apk](https://github.com/starbase64/direkt-speichern/releases/download/proxy-v1.5.1/Mobile-Phone-Proxy-1.5.1.apk)
 
 Android 12+. HTTP/CONNECT auf Port 8888, ausgehende Verbindungen und DNS ausschließlich über Mobilfunk. Logexport nach Downloads. Ab Version 1.4 prüft die App beim Öffnen über Mobilfunk auf neue Versionen. Nach erfolgreicher Prüfung frühestens sechs Stunden später erneut. Download und Installation werden vom Benutzer bestätigt.
 
