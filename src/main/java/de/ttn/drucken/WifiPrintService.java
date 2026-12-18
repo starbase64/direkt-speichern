@@ -48,17 +48,29 @@ public final class WifiPrintService extends PrintService {
             if(caps==null || !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
                 || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN))continue;
             Ipp.Connect connection=()->(HttpURLConnection)net.openConnection(Ipp.endpoint,java.net.Proxy.NO_PROXY);
-            try{
-                Map<String,List<String>> attrs=Ipp.request(connection,11,null,null,1,null);
+            java.util.List<Ipp.Connect> routes=new java.util.ArrayList<>();
+            routes.add(connection);
+            Network active=cm.getActiveNetwork();
+            NetworkCapabilities activeCaps=cm.getNetworkCapabilities(active);
+            if(net.equals(active) || (activeCaps!=null && activeCaps.hasTransport(NetworkCapabilities.TRANSPORT_VPN))){
+                routes.add(()->(HttpURLConnection)Ipp.endpoint.openConnection(java.net.Proxy.NO_PROXY));
+            }
+            for(Ipp.Connect route:routes)try{
+                Map<String,List<String>> attrs=Ipp.request(route,11,null,null,1,null);
                 String model=attrs.getOrDefault("printer-make-and-model",Collections.emptyList()).toString().toLowerCase(Locale.ROOT);
                 if(!model.contains("officejet")||!model.contains("912")){
                     reason=new IOException("IPP: "+model);continue;
                 }
                 List<String> formats=attrs.getOrDefault("document-format-supported",Collections.emptyList());
-                if(formats.contains("application/pdf"))return new Target(connection,true);
-                if(formats.contains("image/pwg-raster"))return new Target(connection,false);
+                if(formats.contains("application/pdf"))return new Target(route,true);
+                if(formats.contains("image/pwg-raster"))return new Target(route,false);
                 reason=error("Der HP meldet weder PDF noch PWG Raster.","The HP advertises neither PDF nor PWG Raster.");
-            }catch(IOException e){reason=e;}
+            }catch(IOException e){
+                if(String.valueOf(e.getMessage()).contains("EPERM"))
+                    reason=error("Android blockiert WLAN-Bindung. VPN-App-Ausnahme für TTN Drucken prüfen.","Android blocked Wi-Fi binding. Check VPN app exclusion for TTN Print.");
+                else reason=e;
+                android.util.Log.w("TTNPrint","IPP connection: "+e);
+            }
         }
         throw reason;
     }

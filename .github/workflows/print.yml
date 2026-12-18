@@ -16,9 +16,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle assembleDebug
-      - env:
+      - run: gradle assembleRelease
+      - name: Save unsigned APK for private release signing
+        env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp "$(find build/outputs/apk/debug -name '*.apk' -print -quit)" TTN-Drucken-1.3.apk
-          gh release create drucken-v1.3 TTN-Drucken-1.3.apk --target "$GITHUB_SHA" --title "TTN Drucken 1.3" --notes "System-wide Wi-Fi IPP printing for HP OfficeJet Pro 9120e." --latest=false
+          APK=$(find build/outputs/apk/release -name '*unsigned.apk' -print -quit)
+          test -s "$APK"
+          python - "$APK" <<'PY' > "$RUNNER_TEMP/blob.json"
+          import base64,json,sys
+          print(json.dumps({"encoding":"base64","content":base64.b64encode(open(sys.argv[1],"rb").read()).decode()}))
+          PY
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs" --input "$RUNNER_TEMP/blob.json" --jq .sha

@@ -27,6 +27,7 @@ public class PrintFile extends Activity {
     }
     public void onCreate(Bundle state) {
         super.onCreate(state);
+        setTitle(getString(R.string.app_name)+" · "+BuildConfig.VERSION_NAME);
         panel=new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(32,32,32,32);
@@ -51,6 +52,10 @@ public class PrintFile extends Activity {
         Button services=new Button(this);
         services.setText(tr("Druckdienste verwalten","Manage print services"));
         panel.addView(services);
+        Button updates=new Button(this);
+        updates.setText(tr("Auf Updates prüfen","Check for updates"));
+        panel.addView(updates);
+        updates.setOnClickListener(v->checkUpdates(updates));
         services.setOnClickListener(v->startActivity(new Intent(android.provider.Settings.ACTION_PRINT_SETTINGS)));
         pick.setOnClickListener(v->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),1));
@@ -58,6 +63,36 @@ public class PrintFile extends Activity {
     protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
         if(request==1 && result==RESULT_OK && data!=null && data.getData()!=null) prepare(data.getData());
+    }
+    private void checkUpdates(Button button){
+        button.setEnabled(false);
+        new Thread(()->{
+            java.net.HttpURLConnection c=null;
+            try{
+                c=(java.net.HttpURLConnection)new java.net.URL("https://raw.githubusercontent.com/starbase64/direkt-speichern/ttn-drucken/update.json").openConnection();
+                c.setConnectTimeout(7000);c.setReadTimeout(7000);c.setUseCaches(false);
+                if(c.getResponseCode()!=200)throw new IOException();
+                String raw;
+                try(java.util.Scanner sc=new java.util.Scanner(c.getInputStream(),"UTF-8")){raw=sc.useDelimiter("\\\\A").next();}
+                org.json.JSONObject data=new org.json.JSONObject(raw);
+                int code=data.getInt("versionCode");String ver=data.getString("version");
+                if(!ver.matches("[0-9]+([.][0-9]+){1,2}"))throw new IOException();
+                runOnUiThread(()->{
+                    if(isFinishing()||isDestroyed())return;
+                    button.setEnabled(true);
+                    AlertDialog.Builder dialog=new AlertDialog.Builder(this);
+                    if(code>BuildConfig.VERSION_CODE){
+                        dialog.setMessage(tr("Neue Version: ","New version: ")+ver)
+                            .setPositiveButton(tr("Herunterladen","Download"),(d,n)->{
+                                Uri apk=Uri.parse("https://github.com/starbase64/direkt-speichern/releases/download/drucken-v"+ver+"/TTN-Drucken-"+ver+".apk");
+                                startActivity(new Intent(Intent.ACTION_VIEW,apk));
+                            });
+                    }else dialog.setMessage(tr("Du verwendest die aktuelle Version.","You are using the latest version."));
+                    dialog.setNegativeButton(android.R.string.cancel,null).show();
+                });
+            }catch(Exception e){runOnUiThread(()->{button.setEnabled(true);Toast.makeText(this,tr("GitHub nicht erreichbar.","Cannot reach GitHub."),Toast.LENGTH_LONG).show();});}
+            finally{if(c!=null)c.disconnect();}
+        }).start();
     }
     private void prepare(Uri uri){
         panel.removeAllViews();
