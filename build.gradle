@@ -3,6 +3,6 @@ android {
  namespace 'de.ttn.drucken'
  buildFeatures { buildConfig true }
  compileSdk 35
- defaultConfig { applicationId 'de.ttn.drucken'; minSdk 29; targetSdk 35; versionCode 8; versionName '1.7' }
+ defaultConfig { applicationId 'de.ttn.drucken.infotest'; minSdk 29; targetSdk 35; versionCode 9; versionName '1.8-Test' }
 }
 dependencies { implementation 'com.tom-roush:pdfbox-android:2.0.27.0'; implementation 'androidx.print:print:1.0.0' }

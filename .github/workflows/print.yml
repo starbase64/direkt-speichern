@@ -1,9 +1,9 @@
 name: Build print APK
 on:
   push:
-    branches: [ttn-drucken]
+    branches: [appinfo-s24-druck]
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,23 +16,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle assembleRelease
-      - name: Save unsigned APK for private release signing
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          APK=$(find build/outputs/apk/release -name '*unsigned.apk' -print -quit)
-          test -s "$APK"
-          python - "$APK" <<'PY' > "$RUNNER_TEMP/blob.json"
-          import base64,json,sys
-          print(json.dumps({"encoding":"base64","content":base64.b64encode(open(sys.argv[1],"rb").read()).decode()}))
-          PY
-          gh api "repos/$GITHUB_REPOSITORY/git/blobs" --input "$RUNNER_TEMP/blob.json" --jq .sha
-          split -b 384k "$APK" "$RUNNER_TEMP/unsigned-part-"
-          for part in "$RUNNER_TEMP"/unsigned-part-*; do
-            python - "$part" <<'PY' > "$RUNNER_TEMP/part.json"
-          import base64,json,sys
-          print(json.dumps({"encoding":"base64","content":base64.b64encode(open(sys.argv[1],"rb").read()).decode()}))
-          PY
-            echo "PART $(basename "$part") $(gh api "repos/$GITHUB_REPOSITORY/git/blobs" --input "$RUNNER_TEMP/part.json" --jq .sha)"
-          done
+      - run: gradle assembleDebug && cp build/outputs/apk/debug/*.apk TTN-Drucken-1.8-Test.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: s24
+          path: TTN-Drucken-1.8-Test.apk
