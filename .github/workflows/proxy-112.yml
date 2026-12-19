@@ -1,0 +1,23 @@
+name: Release TTN Mobil Proxy 1.12
+on:
+  push:
+    branches: [mobilfunk-proxy]
+    paths: ['.github/workflows/proxy-112.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download proxy-v1.11 -p Mobile-Phone-Proxy-1.11.apk -O proxy.apk
+          echo '4425d23b2f4b04b9eb03f0771362dcb26220225fbf70efd83ff1a8e580354e2d  proxy.apk' | sha256sum -c
+          git apply dist/proxy-1.12.patch
+          echo '7ca29e2884083866c7461c6e90ce18df093c2bf970dcb80d8cc6f781b87a751f  proxy.apk' | sha256sum -c
+          mv proxy.apk Mobile-Phone-Proxy-1.12.apk
+          gh release create proxy-v1.12 Mobile-Phone-Proxy-1.12.apk --target "$GITHUB_SHA" --latest=false --title 'TTN Mobil Proxy 1.12' --notes 'Die Hauptansicht zeigt den tatsächlichen Proxy-Status, den Port und den Grund für Wartezeiten oder Startfehler.'
+          gh release download proxy-v1.12 -p Mobile-Phone-Proxy-1.12.apk -O verified.apk
+          cmp verified.apk Mobile-Phone-Proxy-1.12.apk
