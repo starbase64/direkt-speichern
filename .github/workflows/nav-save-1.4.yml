@@ -1,0 +1,23 @@
+name: Bottom navigation save 1.4
+on:
+  push:
+    branches: [firebase-updates-save]
+    paths: ['.github/workflows/nav-save-1.4.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.3 -p Direkt-speichern-1.3.apk -O proxy.apk
+          echo '89d815df881376f6138dd57b3a154533ad620354e9370b46a876172c052d85d1  proxy.apk' | sha256sum -c
+          git apply nav-design/save-1.4.patch
+          echo '3fb63e62dc554d7ef022b8eac25f19b9bcb87b986cbf5fca3472b75c373efed8  proxy.apk' | sha256sum -c
+          mv proxy.apk Direkt-speichern-1.4.apk
+          gh release create v1.4 Direkt-speichern-1.4.apk --target "$GITHUB_SHA" --latest=true --title 'TTN-Direkt-Speichern 1.4' --notes 'Navigation am unteren Rand mit richtungsabhängiger Sichtbarkeit.'
+          gh release download v1.4 -p Direkt-speichern-1.4.apk -O download.apk
+          cmp download.apk Direkt-speichern-1.4.apk
