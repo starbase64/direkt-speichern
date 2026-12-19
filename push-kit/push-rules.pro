@@ -1,0 +1,3 @@
+-repackageclasses 'de.ttn.pushkit.internal'
+-keep class de.ttn.update.PushSetup { *; }
+-keep class de.ttn.update.ReleasePush { *; }
