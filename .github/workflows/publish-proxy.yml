@@ -1,0 +1,24 @@
+name: Publish verified Android APK
+on:
+  push:
+    branches: [publish-proxy-proxy-v1-10]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish signed release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download proxy-v1.5.1 -p Mobile-Phone-Proxy-1.5.1.apk -D "$RUNNER_TEMP/input"
+          cp "$RUNNER_TEMP/input/Mobile-Phone-Proxy-1.5.1.apk" "$RUNNER_TEMP/base.apk"
+          echo 'f85d470565882731e5119257c1023415173c0fe4318284e32b0f906858ea696d  '"$RUNNER_TEMP/base.apk" | sha256sum -c -
+          cat release-input/proxy/part* | zstd -qd --long=27 --patch-from="$RUNNER_TEMP/base.apk" -o "Mobile-Phone-Proxy-1.10.apk"
+          echo '08a61eb0101cf44be4d1bac63f135e610a8ad087472f876337b93016381c3618  Mobile-Phone-Proxy-1.10.apk' | sha256sum -c -
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "Mobile-Phone-Proxy-1.10.apk"
+          gh release create "proxy-v1.10" "Mobile-Phone-Proxy-1.10.apk" --target 8be1dac334a1aad948b79a095fbce87bf8e61f2b --title "Mobile-Phone-Proxy-1.10" --notes "Signiertes Android-Update mit App-Info und Firebase-Updatehinweisen." --latest=false
