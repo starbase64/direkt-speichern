@@ -1,0 +1,21 @@
+name: Publish verified Android APK
+on:
+  push:
+    branches: [publish-auto-autobatterie-v3-8-4]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish signed release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat release-input/auto/part* | zstd -qd -o "TTN-Autobatterie-Monitor-3.8.4.apk"
+          echo '0d09fb71ec9966df746699c26c162d3a38199c11f63bb4b5e9535696db913d01  TTN-Autobatterie-Monitor-3.8.4.apk' | sha256sum -c -
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "TTN-Autobatterie-Monitor-3.8.4.apk"
+          gh release create "autobatterie-v3.8.4" "TTN-Autobatterie-Monitor-3.8.4.apk" --target 653dc2562e61f4270832b21290a89670081568b5 --title "TTN-Autobatterie-Monitor-3.8.4" --notes "Signiertes Android-Update mit App-Info und Firebase-Updatehinweisen." --latest=false
