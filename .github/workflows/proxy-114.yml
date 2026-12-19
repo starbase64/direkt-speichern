@@ -1,0 +1,23 @@
+name: Release TTN Mobil Proxy 1.14
+on:
+  push:
+    branches: [mobilfunk-proxy]
+    paths: ['.github/workflows/proxy-114.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download proxy-v1.13 -p Mobile-Phone-Proxy-1.13.apk -O proxy.apk
+          echo '48aa9bf9dd108e43faf782e4a512bbc6d9de801b56d3a384174e9c233bf74d7a  proxy.apk' | sha256sum -c
+          git apply dist/proxy-1.14.patch
+          echo '68a76cd3932fc4b801fb4855487f831c722667f1407939b262d92c2c99bfa25f  proxy.apk' | sha256sum -c
+          mv proxy.apk Mobile-Phone-Proxy-1.14.apk
+          gh release create proxy-v1.14 Mobile-Phone-Proxy-1.14.apk --target "$GITHUB_SHA" --latest=false --title 'TTN Mobil Proxy 1.14' --notes 'Neuer Reiter Geräte-WLAN für Automatik und WLAN-Freigaben. Die Korrektur für wiederholte Proxy-Neustarts ist enthalten.'
+          gh release download proxy-v1.14 -p Mobile-Phone-Proxy-1.14.apk -O verified.apk
+          cmp verified.apk Mobile-Phone-Proxy-1.14.apk
