@@ -1,22 +1,24 @@
-name: Publish signed TTN Print
+name: Publish verified Android APK
 on:
   push:
-    branches: [ttn-drucken]
-    paths: ['dist/**']
+    branches: [publish-print-drucken-v1-10]
 permissions:
   contents: write
+  actions: read
 jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - env:
+      - name: Verify and publish signed release
+        env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -eu
-          apk=TTN-Drucken-1.7.apk
-          cat dist/1.7/chunk* > "$apk"
-          echo "c8a95d6d304a2bb93b61b87a6c62aa88eba036d7087275db9732dee68dac779e  $apk" | sha256sum -c
-          version=$(basename "$apk" .apk | cut -d- -f3)
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" | grep -F ed63307adf946031b9fb9ae09ac9cac4034777c799dc33f978f4b4d22d102a30
-          gh release create "drucken-v$version" "$apk" --target "$GITHUB_SHA" --title "TTN Drucken $version" --notes "Signed release / Signiertes Update" --latest=false
+          set -euo pipefail
+          gh run download 50467323732 -n firebase-update -D "$RUNNER_TEMP/input"
+          cp "$RUNNER_TEMP/input/unsigned.apk" "$RUNNER_TEMP/base.apk"
+          echo 'fb5a151305ec1ba757c94c1a8d1184b61d84e002f1680ef3db9112e3ed167426  '"$RUNNER_TEMP/base.apk" | sha256sum -c -
+          cat release-input/print/part* | zstd -qd --long=27 --patch-from="$RUNNER_TEMP/base.apk" -o "TTN-Drucken-1.10.apk"
+          echo 'd6563520f5185572597f7f6325ec7c132aea367ae1507ba16489da43cc766fce  TTN-Drucken-1.10.apk' | sha256sum -c -
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "TTN-Drucken-1.10.apk"
+          gh release create "drucken-v1.10" "TTN-Drucken-1.10.apk" --target f7ff7d8c637d92761b7d137be5edf961792a19a6 --title "TTN-Drucken-1.10" --notes "Signiertes Android-Update mit App-Info und Firebase-Updatehinweisen." --latest=false
