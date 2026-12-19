@@ -27,19 +27,37 @@ public class PrintFile extends Activity {
     }
     public void onCreate(Bundle state) {
         super.onCreate(state);
-        setTitle(getString(R.string.app_name)+" · "+BuildConfig.VERSION_NAME);
+        setTitle(getString(R.string.app_name));
         panel=new LinearLayout(this);
         panel.setBackgroundColor(0xff08121c);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(32,32,32,32);
         LinearLayout shell=new LinearLayout(this);shell.setOrientation(1);
-        shell.addView(panel,-1,-1);de.ttn.ui.AppInfo.header(this,shell,"https://github.com/starbase64/direkt-speichern/tree/ttn-drucken",this::checkUpdates);
+        LinearLayout header=new LinearLayout(this);
+        header.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        header.setBackgroundColor(0xff101f2c);
+        int gap=Math.round(12*getResources().getDisplayMetrics().density);
+        header.setPadding(gap,0,gap,0);
+        TextView title=new TextView(this);
+        title.setText(R.string.app_name);
+        title.setTextColor(0xfff1f7fc);
+        title.setTextSize(21);
+        header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        Button info=de.ttn.ui.AppInfo.icon(this,()->de.ttn.ui.AppInfo.show(this,"https://github.com/starbase64/direkt-speichern/tree/ttn-drucken",this::checkUpdates));
+        info.setText(tr("ⓘ  App-Info","ⓘ  App info"));
+        info.setAllCaps(false);
+        info.setTextSize(16);
+        info.setPadding(gap,0,gap,0);
+        header.addView(info,-2,Math.round(48*getResources().getDisplayMetrics().density));
+        shell.addView(header,-1,-2);
+        shell.addView(panel,new LinearLayout.LayoutParams(-1,0,1));
         setContentView(shell);
-        panel.setOnApplyWindowInsetsListener((v,insets)->{
-            v.setPadding(32+insets.getSystemWindowInsetLeft(),32+insets.getSystemWindowInsetTop(),
-                32+insets.getSystemWindowInsetRight(),32+insets.getSystemWindowInsetBottom());
+        shell.setOnApplyWindowInsetsListener((v,insets)->{
+            v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),
+                insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
             return insets;
         });
+        shell.requestApplyInsets();
         Uri uri=getIntent().getData();
         if(Intent.ACTION_SEND.equals(getIntent().getAction())){
             uri=getIntent().getParcelableExtra(Intent.EXTRA_STREAM);
