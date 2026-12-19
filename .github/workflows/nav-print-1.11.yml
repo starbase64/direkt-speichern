@@ -1,0 +1,23 @@
+name: Bottom navigation print 1.11
+on:
+  push:
+    branches: [firebase-updates-print]
+    paths: ['.github/workflows/nav-print-1.11.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download drucken-v1.10 -p TTN-Drucken-1.10.apk -O proxy.apk
+          echo 'd6563520f5185572597f7f6325ec7c132aea367ae1507ba16489da43cc766fce  proxy.apk' | sha256sum -c
+          git apply nav-design/print-1.11.patch
+          echo '3a2130924df6cac665a6b4913c4ff230af95386793abe3bd6187d94534796505  proxy.apk' | sha256sum -c
+          mv proxy.apk TTN-Drucken-1.11.apk
+          gh release create drucken-v1.11 TTN-Drucken-1.11.apk --target "$GITHUB_SHA" --latest=false --title 'TTN-Drucken 1.11' --notes 'Navigation am unteren Rand mit richtungsabhängiger Sichtbarkeit.'
+          gh release download drucken-v1.11 -p TTN-Drucken-1.11.apk -O download.apk
+          cmp download.apk TTN-Drucken-1.11.apk
