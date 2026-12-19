@@ -1,0 +1,23 @@
+name: Release TTN Mobil Proxy 1.11
+on:
+  push:
+    branches: [mobilfunk-proxy]
+    paths: ['.github/workflows/proxy-111.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download proxy-v1.10 -p Mobile-Phone-Proxy-1.10.apk -O proxy.apk
+          echo '08a61eb0101cf44be4d1bac63f135e610a8ad087472f876337b93016381c3618  proxy.apk' | sha256sum -c
+          git apply dist/proxy-1.11.patch
+          echo '4425d23b2f4b04b9eb03f0771362dcb26220225fbf70efd83ff1a8e580354e2d  proxy.apk' | sha256sum -c
+          mv proxy.apk Mobile-Phone-Proxy-1.11.apk
+          gh release create proxy-v1.11 Mobile-Phone-Proxy-1.11.apk --target "$GITHUB_SHA" --latest=false --title 'TTN Mobil Proxy 1.11' --notes 'Optionale Automatik für freigegebene Geräte-WLANs ohne Internet. Bei erkanntem Android Auto pausiert die Automatik.'
+          gh release download proxy-v1.11 -p Mobile-Phone-Proxy-1.11.apk -O verified.apk
+          cmp verified.apk Mobile-Phone-Proxy-1.11.apk
