@@ -1,0 +1,23 @@
+name: Bottom navigation proxy 1.15
+on:
+  push:
+    branches: [mobilfunk-proxy]
+    paths: ['.github/workflows/nav-proxy-1.15.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download proxy-v1.14 -p Mobile-Phone-Proxy-1.14.apk -O proxy.apk
+          echo '68a76cd3932fc4b801fb4855487f831c722667f1407939b262d92c2c99bfa25f  proxy.apk' | sha256sum -c
+          git apply nav-design/proxy-1.15.patch
+          echo '679680fb45263869b0134cbc38d78bd1d962928478e89cef3700e982000e74b4  proxy.apk' | sha256sum -c
+          mv proxy.apk Mobile-Phone-Proxy-1.15.apk
+          gh release create proxy-v1.15 Mobile-Phone-Proxy-1.15.apk --target "$GITHUB_SHA" --latest=false --title 'TTN-Mobil-Proxy 1.15' --notes 'Navigation am unteren Rand mit richtungsabhängiger Sichtbarkeit.'
+          gh release download proxy-v1.15 -p Mobile-Phone-Proxy-1.15.apk -O download.apk
+          cmp download.apk Mobile-Phone-Proxy-1.15.apk
