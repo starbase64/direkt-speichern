@@ -29,9 +29,12 @@ public class PrintFile extends Activity {
         super.onCreate(state);
         setTitle(getString(R.string.app_name)+" · "+BuildConfig.VERSION_NAME);
         panel=new LinearLayout(this);
+        panel.setBackgroundColor(0xff08121c);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(32,32,32,32);
-        setContentView(panel);
+        LinearLayout shell=new LinearLayout(this);shell.setOrientation(1);
+        shell.addView(panel,-1,-1);de.ttn.ui.AppInfo.header(this,shell,"https://github.com/starbase64/direkt-speichern/tree/ttn-drucken",this::checkUpdates);
+        setContentView(shell);
         panel.setOnApplyWindowInsetsListener((v,insets)->{
             v.setPadding(32+insets.getSystemWindowInsetLeft(),32+insets.getSystemWindowInsetTop(),
                 32+insets.getSystemWindowInsetRight(),32+insets.getSystemWindowInsetBottom());
@@ -56,9 +59,6 @@ public class PrintFile extends Activity {
         Button services=new Button(this);
         services.setText(tr("Druckdienste verwalten","Manage print services"));
         panel.addView(services);
-        Button updates=new Button(this);
-        updates.setText(tr("Auf Updates prüfen","Check for updates"));
-        panel.addView(updates);
         Button queue=new Button(this);
         queue.setText(tr("TTN-Aufträge abbrechen","Cancel TTN jobs"));
         panel.addView(queue);
@@ -75,7 +75,7 @@ public class PrintFile extends Activity {
             }
         });
         queue.setOnClickListener(v->manageQueue());
-        updates.setOnClickListener(v->checkUpdates(updates));
+
         services.setOnClickListener(v->startActivity(new Intent(android.provider.Settings.ACTION_PRINT_SETTINGS)));
         pick.setOnClickListener(v->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),1));
@@ -108,8 +108,8 @@ public class PrintFile extends Activity {
         });
         dialog.show();
     }
-    private void checkUpdates(Button button){
-        button.setEnabled(false);
+    private void checkUpdates(){
+
         new Thread(()->{
             java.net.HttpURLConnection c=null;
             try{
@@ -117,24 +117,24 @@ public class PrintFile extends Activity {
                 c.setConnectTimeout(7000);c.setReadTimeout(7000);c.setUseCaches(false);
                 if(c.getResponseCode()!=200)throw new IOException();
                 String raw;
-                try(java.util.Scanner sc=new java.util.Scanner(c.getInputStream(),"UTF-8")){raw=sc.useDelimiter("\\\\A").next();}
+                try(java.util.Scanner sc=new java.util.Scanner(c.getInputStream(),"UTF-8")){raw=sc.useDelimiter("\\A").next();}
                 org.json.JSONObject data=new org.json.JSONObject(raw);
                 int code=data.getInt("versionCode");String ver=data.getString("version");
                 if(!ver.matches("[0-9]+([.][0-9]+){1,2}"))throw new IOException();
                 runOnUiThread(()->{
                     if(isFinishing()||isDestroyed())return;
-                    button.setEnabled(true);
+                    
                     AlertDialog.Builder dialog=new AlertDialog.Builder(this);
                     if(code>BuildConfig.VERSION_CODE){
                         dialog.setMessage(tr("Neue Version: ","New version: ")+ver)
                             .setPositiveButton(tr("Herunterladen","Download"),(d,n)->{
                                 Uri apk=Uri.parse("https://github.com/starbase64/direkt-speichern/releases/download/drucken-v"+ver+"/TTN-Drucken-"+ver+".apk");
-                                startActivity(new Intent(Intent.ACTION_VIEW,apk));
+                                de.ttn.update.UpdateInstall.open(this,apk.toString(),ver,code);
                             });
                     }else dialog.setMessage(tr("Du verwendest die aktuelle Version.","You are using the latest version."));
                     dialog.setNegativeButton(android.R.string.cancel,null).show();
                 });
-            }catch(Exception e){runOnUiThread(()->{button.setEnabled(true);Toast.makeText(this,tr("GitHub nicht erreichbar.","Cannot reach GitHub."),Toast.LENGTH_LONG).show();});}
+            }catch(Exception e){runOnUiThread(()->{Toast.makeText(this,tr("GitHub nicht erreichbar.","Cannot reach GitHub."),Toast.LENGTH_LONG).show();});}
             finally{if(c!=null)c.disconnect();}
         }).start();
     }
