@@ -24,9 +24,11 @@ public class Save extends Activity {
         super.onCreate(state);
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(1);
+        panel.setBackgroundColor(0xff08121c);
         int pad = (int)(24 * getResources().getDisplayMetrics().density);
         panel.setPadding(pad,pad,pad,pad);
         status = new TextView(this);
+        status.setTextColor(0xfff1f7fc);
         panel.addView(status);
         close = new Button(this);
         close.setText(getString(R.string.close));
@@ -39,6 +41,7 @@ public class Save extends Activity {
         open.setVisibility(android.view.View.GONE);
         actions.addView(open);
         open.setOnClickListener(v -> openSaved());
+        de.ttn.ui.AppInfo.header(this,panel,"https://github.com/starbase64/direkt-speichern",()->de.ttn.update.UpdateCatalog.check(this,"direkt-speichern","Direkt-speichern-",false));
         setContentView(panel);
         if (Intent.ACTION_MAIN.equals(getIntent().getAction())) {
             status.setText(getString(R.string.instructions));
