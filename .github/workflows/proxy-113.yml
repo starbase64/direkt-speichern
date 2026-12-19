@@ -1,0 +1,23 @@
+name: Release TTN Mobil Proxy 1.13
+on:
+  push:
+    branches: [mobilfunk-proxy]
+    paths: ['.github/workflows/proxy-113.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download proxy-v1.12 -p Mobile-Phone-Proxy-1.12.apk -O proxy.apk
+          echo '7ca29e2884083866c7461c6e90ce18df093c2bf970dcb80d8cc6f781b87a751f  proxy.apk' | sha256sum -c
+          git apply dist/proxy-1.13.patch
+          echo '48aa9bf9dd108e43faf782e4a512bbc6d9de801b56d3a384174e9c233bf74d7a  proxy.apk' | sha256sum -c
+          mv proxy.apk Mobile-Phone-Proxy-1.13.apk
+          gh release create proxy-v1.13 Mobile-Phone-Proxy-1.13.apk --target "$GITHUB_SHA" --latest=false --title 'TTN Mobil Proxy 1.13' --notes 'Die WLAN-Automatik hält eine aktive Sitzung bei erfolgreicher Internetprüfung aufrecht und protokolliert den Grund einer Pause.'
+          gh release download proxy-v1.13 -p Mobile-Phone-Proxy-1.13.apk -O verified.apk
+          cmp verified.apk Mobile-Phone-Proxy-1.13.apk
