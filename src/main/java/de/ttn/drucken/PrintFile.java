@@ -57,7 +57,7 @@ public class PrintFile extends Activity {
                 insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
             return insets;
         });
-        shell.requestApplyInsets();
+        de.ttn.ui.SystemFrame.install(this);
         Uri uri=getIntent().getData();
         if(Intent.ACTION_SEND.equals(getIntent().getAction())){
             uri=getIntent().getParcelableExtra(Intent.EXTRA_STREAM);
